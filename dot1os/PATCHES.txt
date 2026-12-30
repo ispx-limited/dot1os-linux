@@ -791,3 +791,62 @@ package/kernel/mt76/patches/0170-wifi-mt76-mt7921-skip-unknown-CLC-firmware-reco
 package/kernel/mt76/patches/0200-wifi-mt76-mt7996-Switch-deflink-to-seclink-only-if-l.patch
 package/kernel/mt76/patches/0201-dma.h-add-missing-variable-initialization.patch
 package/kernel/mt76/patches/0300-wifi-mt76-mt7915-take-other-entries-of-a-station-out.patch
+
+# EcoNet EN751627 chip branch (chip/econet-6.12)
+# OpenWrt target/linux/econet @ 560fb07c03b8a6490d625fd05eeaf8180aa36b6a (GPL-2.0-only)
+# https://github.com/openwrt/openwrt/tree/560fb07c03b8a6490d625fd05eeaf8180aa36b6a/target/linux/econet
+target/linux/econet/patches-6.12/001-v6.16-dt-bindings-interrupt-controller-Add-EcoNet-EN751221.patch
+target/linux/econet/patches-6.12/002-v6.16-irqchip-Add-EcoNet-EN751221-INTC.patch
+target/linux/econet/patches-6.12/003-v6.16-dt-bindings-vendor-prefixes-Add-EcoNet.patch
+target/linux/econet/patches-6.12/004-v6.16-dt-bindings-timer-Add-EcoNet-EN751221-HPT-CPU-Timer.patch
+target/linux/econet/patches-6.12/005-v6.16-clocksource-drivers-Add-EcoNet-Timer-HPT-driver.patch
+target/linux/econet/patches-6.12/006-v6.16-dt-bindings-mips-Add-EcoNet-platform-binding.patch
+target/linux/econet/patches-6.12/007-v6.16-mips-Add-EcoNet-MIPS-platform-support.patch
+target/linux/econet/patches-6.12/008-v6.16-dt-bindings-vendor-prefixes-Add-SmartFiber.patch
+target/linux/econet/patches-6.12/009-v6.16-mips-dts-Add-EcoNet-DTS-with-EN751221-and-SmartFiber.patch
+target/linux/econet/patches-6.12/010-v6.16-MAINTAINERS-Add-entry-for-newly-added-EcoNet-platfor.patch
+target/linux/econet/patches-6.12/011-v6.16-mips-econet-Fix-incorrect-Kconfig-dependencies.patch
+target/linux/econet/patches-6.12/012-v6.13-clk-en7523-move-en7581_reset_register-in-en7581_clk_.patch
+target/linux/econet/patches-6.12/013-v6.13-clk-en7523-map-io-region-in-a-single-block.patch
+target/linux/econet/patches-6.12/014-v6.14-PCI-mediatek-gen3-Move-reset-delay-in-mtk_pcie_en758.patch
+target/linux/econet/patches-6.12/015-v6.14-clk-en7523-Rework-clock-handling-for-different-clock.patch
+target/linux/econet/patches-6.12/016-v6.14-clk-en7523-Add-clock-for-eMMC-for-EN7581.patch
+target/linux/econet/patches-6.12/017-v6.19rc1-clk-en7523-Add-reset-controller-support-for-EN7523-S.patch
+target/linux/econet/patches-6.12/018-v6.19rc1-dt-bindings-clock-airoha-Add-reset-support-to-EN7523.patch
+target/linux/econet/patches-6.12/019-v6.13-dt-bindings-clock-airoha-Update-reg-mapping-for-EN75.patch
+target/linux/econet/patches-6.12/020-v6.19rc1-dt-bindings-clock-airoha-Add-reset-support-to-EN7523.patch
+target/linux/econet/patches-6.12/021-v6.14-dt-bindings-clock-drop-NUM_CLOCKS-define-for-EN7581.patch
+target/linux/econet/patches-6.12/022-v6.14-dt-bindings-clock-add-ID-for-eMMC-for-EN7581.patch
+target/linux/econet/patches-6.12/029-05-v6.19-spi-airoha-remove-unnecessary-restriction-length.patch
+target/linux/econet/patches-6.12/029-06-v6.19-spi-airoha-remove-unnecessary-switch-to-non-dma-mode.patch
+target/linux/econet/patches-6.12/029-07-v6.19-spi-airoha-unify-dirmap-read-write-code.patch
+target/linux/econet/patches-6.12/029-08-v6.19-spi-airoha-support-of-dualio-quadio-flash-reading-co.patch
+target/linux/econet/patches-6.12/029-09-v6.19-spi-airoha-avoid-setting-of-page-oob-sizes-in-REG_SP.patch
+target/linux/econet/patches-6.12/029-10-v6.19-spi-airoha-reduce-the-number-of-modification-of-REG_.patch
+target/linux/econet/patches-6.12/029-11-v6.19-spi-airoha-set-custom-sector-size-equal-to-flash-pag.patch
+target/linux/econet/patches-6.12/029-12-v6.19-spi-airoha-avoid-reading-flash-page-settings-from-SN.patch
+target/linux/econet/patches-6.12/029-13-v6.19-spi-airoha-buffer-must-be-0xff-ed-before-writing.patch
+target/linux/econet/patches-6.12/100-econet-add-en7528-soc.patch
+target/linux/econet/patches-6.12/101-econet-timer-add-en7528-support.patch
+target/linux/econet/patches-6.12/300-spi-Add-support-for-the-Airoha-EN7523-SoC-SPI-contro.patch
+target/linux/econet/patches-6.12/301-spi-Airoha-adapt-to-support-en75-mips.patch
+target/linux/econet/patches-6.12/303-spi-airoha-snfi-enable-for-econet.patch
+target/linux/econet/patches-6.12/310-usb-enable-econet-usb.patch
+target/linux/econet/patches-6.12/320-gpio-en7523-enable-for-econet-mips.patch
+target/linux/econet/patches-6.12/886-uart-add-en7523-support.patch
+target/linux/econet/patches-6.12/887-uart-airoha-add-econet-support.patch
+target/linux/econet/patches-6.12/901-nand-enable-en75-bbt.patch
+target/linux/econet/patches-6.12/902-snand-mtk-bmt-support.patch
+target/linux/econet/patches-6.12/910-dt-bindings-clock-reset-add-econet-en751221-bindings.patch
+target/linux/econet/patches-6.12/911-clk-airoha-add-econet-en751221-clock-reset-support-t.patch
+target/linux/econet/patches-6.12/912-pcie-add-en7528-pcie-and-phy-support.patch
+target/linux/econet/patches-6.12/913-pcie-fix-bogus-prefetch-window.patch
+target/linux/econet/patches-6.12/914-phy-add-en7528-usb-phy-driver.patch
+target/linux/econet/patches-6.12/915-usb-xhci-mtk-add-en7528-ltssm-quirk.patch
+target/linux/econet/files/drivers/mtd/nand/en75_bmt.c
+target/linux/econet/dts/en751627.dtsi
+target/linux/econet/dts/en751627_zyxel_ex3301-t0.dts
+target/linux/econet/en751627/config-6.12
+# https://github.com/cjdelisle/econet_eth @ b0c6ac305ba0f9c4c2307c877022717213340d1a (GPL-2.0-only)
+drivers/net/ethernet/econet/
+# https://github.com/openwrt/openwrt/pull/26817 (EN751627 eth/switch DTS & mt7530 ID_EN751627, based on VMG8825-T50 by koenieee)

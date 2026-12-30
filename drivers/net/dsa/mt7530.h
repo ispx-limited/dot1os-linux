@@ -20,6 +20,7 @@ enum mt753x_id {
 	ID_MT7531 = 2,
 	ID_MT7988 = 3,
 	ID_EN7581 = 4,
+	ID_EN751627 = 5,
 };
 
 #define	NUM_TRGMII_CTRL			5

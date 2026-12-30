@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: GPL-2.0-only
+config ECONET_ETH
+	tristate "EcoNet EN751221/EN751627/EN7528 Ethernet driver"
+	depends on ECONET
+	select NET_DEVLINK if EXPERT
+	help
+	  Driver for the QDMA/GDM Ethernet engine on EcoNet EN751221,
+	  EN751627, and EN7528 MIPS SoCs.

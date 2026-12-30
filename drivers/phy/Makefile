@@ -11,6 +11,8 @@ obj-$(CONFIG_PHY_XGENE)			+= phy-xgene.o
 obj-$(CONFIG_PHY_PISTACHIO_USB)		+= phy-pistachio-usb.o
 obj-$(CONFIG_USB_LGM_PHY)		+= phy-lgm-usb.o
 obj-$(CONFIG_PHY_AIROHA_PCIE)		+= phy-airoha-pcie.o
+obj-$(CONFIG_PHY_EN7528_PCIE)		+= phy-en7528-pcie.o
+obj-$(CONFIG_PHY_EN7528_USB)		+= phy-en7528-usb.o
 obj-y					+= allwinner/	\
 					   amlogic/	\
 					   broadcom/	\
