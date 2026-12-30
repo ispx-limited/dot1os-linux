@@ -92,6 +92,8 @@ static irqreturn_t mailbox_interrupt(int irq, void *dev_id)
 	return IRQ_HANDLED;
 }
 
+void octeon_send_ipi_single(int cpu, unsigned int action);
+
 /*
  * Cause the function described by call_data to be executed on the passed
  * cpu.	 When the function has finished, increment the finished field of

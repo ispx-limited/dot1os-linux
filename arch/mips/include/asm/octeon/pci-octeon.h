@@ -24,6 +24,12 @@
  */
 #define CVMX_PCIE_BAR1_RC_BASE (1ull << 41)
 
+extern int octeon_pci_pcibios_map_irq(const struct pci_dev *dev, u8 slot,
+				      u8 pin);
+
+extern int octeon_pcie_pcibios_map_irq(const struct pci_dev *dev, u8 slot,
+				       u8 pin);
+
 /*
  * pcibios_map_irq() is defined inside pci-octeon.c. All it does is
  * call the Octeon specific version pointed to by this variable. This

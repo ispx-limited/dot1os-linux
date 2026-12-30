@@ -39,6 +39,8 @@
 
 #include <asm/octeon/cvmx-helper-jtag.h>
 
+#include <asm/octeon/cvmx-helper-errata.h>
+
 /**
  * Due to errata G-720, the 2nd order CDR circuit on CN52XX pass
  * 1 doesn't work properly. The following code disables 2nd order

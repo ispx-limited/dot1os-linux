@@ -34,6 +34,7 @@
 
 #include <asm/octeon/octeon.h>
 
+#include <asm/octeon/cvmx-interrupt-decodes.h>
 #include <asm/octeon/cvmx-gmxx-defs.h>
 #include <asm/octeon/cvmx-pcsx-defs.h>
 #include <asm/octeon/cvmx-pcsxx-defs.h>

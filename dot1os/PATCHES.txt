@@ -791,3 +791,17 @@ package/kernel/mt76/patches/0170-wifi-mt76-mt7921-skip-unknown-CLC-firmware-reco
 package/kernel/mt76/patches/0200-wifi-mt76-mt7996-Switch-deflink-to-seclink-only-if-l.patch
 package/kernel/mt76/patches/0201-dma.h-add-missing-variable-initialization.patch
 package/kernel/mt76/patches/0300-wifi-mt76-mt7915-take-other-entries-of-a-station-out.patch
+
+[octeon]
+target/linux/octeon/patches-6.12/000-fix-octeon-kernel-build.patch
+target/linux/octeon/patches-6.12/100-mips_image_cmdline_hack.patch
+target/linux/octeon/patches-6.12/100-ubnt_edgerouter2_support.patch
+target/linux/octeon/patches-6.12/105-staging-octeon-support-EPROBE_DEFER-when-reading-MAC.patch
+target/linux/octeon/patches-6.12/110-er200-ethernet_probe_order.patch
+target/linux/octeon/patches-6.12/120-cmdline-hack.patch
+target/linux/octeon/patches-6.12/130-add_itus_support.patch
+target/linux/octeon/patches-6.12/150-ubnt_usg_support.patch
+target/linux/octeon/patches-6.12/400-ubnt_dts_pruning.patch
+target/linux/octeon/patches-6.12/700-allocate_interface_by_label.patch
+target/linux/octeon/patches-6.12/701-honor_sgmii_node_device_tree_status.patch
+target/linux/octeon/patches-6.12/702-qca833x-force-pcs-reset.patch

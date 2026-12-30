@@ -15,6 +15,7 @@
 #include <linux/libfdt.h>
 
 #include <asm/octeon/octeon.h>
+#include <asm/octeon/octeon-platform.h>
 #include <asm/octeon/cvmx-helper-board.h>
 
 #if IS_ENABLED(CONFIG_USB)
@@ -636,6 +637,7 @@ static void __init octeon_rx_tx_delay(int eth, int iface, int port)
 		}
 		break;
 	case CVMX_BOARD_TYPE_UBNT_E100:
+	case CVMX_BOARD_TYPE_UBNT_USG:
 		if (iface == 0 && port <= 2) {
 			_octeon_rx_tx_delay(eth, 0x0, 0x10);
 			return;
@@ -775,7 +777,7 @@ int __init octeon_prune_device_tree(void)
 	if (fdt_check_header(initial_boot_params))
 		panic("Corrupt Device Tree.");
 
-	WARN(octeon_bootinfo->board_type == CVMX_BOARD_TYPE_CUST_DSR1000N,
+	WARN(octeon_bootinfo->board_type == CVMX_BOARD_TYPE_ITUS_SHIELD,
 	     "Built-in DTB booting is deprecated on %s. Please switch to use appended DTB.",
 	     cvmx_board_type_to_string(octeon_bootinfo->board_type));
 
@@ -1131,6 +1133,41 @@ end_led:
 		}
 	}
 #endif
+
+
+	return 0;
+}
+
+int __init ubnt_prune_device_tree(void)
+{
+	/* MMC on UBNT */
+	pr_info("UBNT board DTS pruning...\n");
+	if (octeon_bootinfo->board_type == CVMX_BOARD_TYPE_UBNT_E300) {
+		pr_info("UBNT E300 found, looking for mmc-slot@2\n");
+		// Remove unused MMC slot definition
+		int mmc_slot2 = fdt_path_offset(initial_boot_params, "/soc/mmc/mmc-slot@2");
+
+		if (mmc_slot2 > 0) {
+			pr_info("UBNT E300 found, deleting mmc-slot@2\n");
+			fdt_nop_node(initial_boot_params, mmc_slot2);
+		} else {
+			pr_info("mmc-slot@2 not found\n");
+		}
+	} else if (octeon_bootinfo->board_type == CVMX_BOARD_TYPE_UBNT_E200 ||
+		   octeon_bootinfo->board_type == CVMX_BOARD_TYPE_UBNT_E220) {
+		pr_info("UBNT E200/E220 found, looking for mmc-slot@0\n");
+		int mmc_slot0 = fdt_path_offset(initial_boot_params, "/soc/mmc/mmc-slot@0");
+
+		u32 freq = 26000000;
+
+		if (mmc_slot0 > 0) {
+			pr_info("UBNT E200/E220 mmc-slot@0 found, setting frequency to 26MHz");
+			fdt_setprop_inplace_cell(initial_boot_params, mmc_slot0,
+						 "spi-max-frequency", freq);
+		} else {
+			pr_info("mmc-slot@0 not found\n");
+		}
+	}
 
 	return 0;
 }
