@@ -791,3 +791,6 @@ package/kernel/mt76/patches/0170-wifi-mt76-mt7921-skip-unknown-CLC-firmware-reco
 package/kernel/mt76/patches/0200-wifi-mt76-mt7996-Switch-deflink-to-seclink-only-if-l.patch
 package/kernel/mt76/patches/0201-dma.h-add-missing-variable-initialization.patch
 package/kernel/mt76/patches/0300-wifi-mt76-mt7915-take-other-entries-of-a-station-out.patch
+
+[armsr]
+target/linux/armsr/patches-6.12/300-printk-always-setup-default-consoles.patch
