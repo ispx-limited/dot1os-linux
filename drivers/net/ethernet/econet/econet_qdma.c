@@ -170,7 +170,6 @@ static void en75_qdma_rx_process_one(struct en75_q_rx *q, u32 cpu_i,
 	struct sk_buff *skb;
 	struct page *page;
 	struct desc desc;
-	u32 hash;
 	int len;
 
 	memcpy(&desc, &q->desc[cpu_i], sizeof(desc));
@@ -197,11 +196,11 @@ static void en75_qdma_rx_process_one(struct en75_q_rx *q, u32 cpu_i,
 
 	__skb_put(skb, len);
 	skb_mark_for_recycle(skb);
-	skb->ip_summed = CHECKSUM_UNNECESSARY;
+	skb->ip_summed = is_erx_l4f(&desc.msg.erx) ?
+			 CHECKSUM_NONE : CHECKSUM_UNNECESSARY;
 
-	hash = get_erx_ppe_entry(&desc.msg.erx);
-	skb_set_hash(skb, jhash_1word(hash, 0),
-		     PKT_HASH_TYPE_L4);
+	/* PPE is not enabled yet, so erx.ppe_entry is constant. Do not
+	 * poison skb hash with a constant L4 hash. */
 
 	/* TODO: When we begin supporting the PPE, we will handle
 	 *       PPE_CPU_REASON_HIT_UNBIND_RATE_REACHED here. */
@@ -694,7 +693,11 @@ int en75_qdma_xmit(struct en75_qdma *qdma, struct sk_buff *skb,
 
 	skb_tx_timestamp(skb);
 
-	en75_wreg((u32)next_index, &q->qchain_regs->tx_cpui);
+	if (q->entry[next_index].freelist_next == 0xffff)
+		netif_tx_stop_queue(txq);
+
+	if (netif_xmit_stopped(txq) || !netdev_xmit_more())
+		en75_wreg((u32)next_index, &q->qchain_regs->tx_cpui);
 
 	atomic_inc(&q->inflight);
 	en75_tx_done_kick_arm(&qdma->q_tx_done[0]);
@@ -709,9 +712,6 @@ int en75_qdma_xmit(struct en75_qdma *qdma, struct sk_buff *skb,
 	}
 
 	netdev_tx_sent_queue(txq, len);
-
-	if (q->entry[next_index].freelist_next == 0xffff)
-		netif_tx_stop_queue(txq);
 
 	return 0;
 
@@ -743,7 +743,7 @@ static int en75_init_rx_queue(struct en75_q_rx *q,
 {
 	const struct page_pool_params pp_params = {
 		.order = 0,
-		.pool_size = 256,
+		.pool_size = ndesc,
 		.flags = PP_FLAG_DMA_MAP | PP_FLAG_DMA_SYNC_DEV,
 		.dma_dir = DMA_FROM_DEVICE,
 		.max_len = PAGE_SIZE,
@@ -781,7 +781,7 @@ static int en75_init_rx_queue(struct en75_q_rx *q,
 	if (!q->desc)
 		return -ENOMEM;
 
-	memset(q->desc, 0, sizeof(*q->desc));
+	memset(q->desc, 0, q->ndesc * sizeof(*q->desc));
 
 	netif_napi_add(qdma->napi_dev, &q->napi, en75_qdma_rx_napi_poll);
 
@@ -877,14 +877,14 @@ static int en75_init_tx_doneq(struct en75_tx_doneq *done_q,
 	en75_wreg(dma_addr, &qdma->regs->done_queue.address);
 	struct qregs_doneq_cfg cfg = en75_rreg(&qdma->regs->done_queue.config);
 	set_qregs_doneq_cfg_size(&cfg, size);
-	set_qregs_doneq_cfg_int_threshold(&cfg, 1);
+	set_qregs_doneq_cfg_int_threshold(&cfg, 16);
 	en75_wreg(cfg, &qdma->regs->done_queue.config);
 
 	/* Interrupt as soon as anything is in the done queue: this wait
 	 * time directly bounds TX completion latency (live test on
 	 * EN751221: 0x20 -> 1 took single-flow UDP TX from 92 to
 	 * 124 Mbit/s). Unit is ~20 us. */
-	en75_wreg(1U, &qdma->regs->done_queue.wait_time);
+	en75_wreg(4U, &qdma->regs->done_queue.wait_time);
 
 	return 0;
 }
@@ -913,7 +913,7 @@ static int en75_init_tx_queue(struct en75_q_tx *q,
 	if (!q->desc)
 		return -ENOMEM;
 
-	memset(q->desc, 0, sizeof(*q->desc));
+	memset(q->desc, 0, q->ndesc * sizeof(*q->desc));
 
 	for (i = 0; i < q->ndesc - 1; i++) {
 		q->entry[i].freelist_next = i + 1;

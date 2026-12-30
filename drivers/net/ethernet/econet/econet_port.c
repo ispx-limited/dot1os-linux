@@ -208,6 +208,7 @@ static netdev_tx_t en75_dev_xmit(struct sk_buff *skb, struct net_device *dev)
 	struct en75_gdm_port *port = netdev_priv(dev);
 	int qid = skb_get_queue_mapping(skb);
 	union desc_msg msg = {0};
+	int ret;
 
 	set_etx_channel(&msg.etx, qid / EN75_NUM_QUEUES);
 	set_etx_queue(&msg.etx, qid % EN75_NUM_QUEUES);
@@ -228,8 +229,11 @@ static netdev_tx_t en75_dev_xmit(struct sk_buff *skb, struct net_device *dev)
 		return NETDEV_TX_OK;
 	}
 
-	if (!en75_qdma_xmit_hooked(port->qdma, skb, &msg, 0))
+	ret = en75_qdma_xmit_hooked(port->qdma, skb, &msg, 0);
+	if (!ret)
 		return NETDEV_TX_OK;
+	if (ret == -EBUSY)
+		return NETDEV_TX_BUSY;
 
 error:
 	dev_kfree_skb_any(skb);
@@ -425,9 +429,7 @@ struct net_device *en75_alloc_gdm_port(struct en75_eth *eth,
 	struct net_device *ndev;
 	int err;
 
-	ndev = devm_alloc_etherdev_mqs(eth->dev, sizeof(*port),
-				       EN75_NUM_SOFT_QUEUES,
-				       EN75_NUM_SOFT_QUEUES);
+	ndev = devm_alloc_etherdev_mqs(eth->dev, sizeof(*port), 1, 1);
 	if (!ndev) {
 		dev_err(eth->dev, "alloc_etherdev failed\n");
 		return ERR_PTR(-ENOMEM);

@@ -231,12 +231,11 @@ static void en75_prepare_qdma_cfg(struct en75_qdma_cfg *cfg,
 				  const struct en75_soc_data *soc)
 {
 	memset(cfg, 0, sizeof(*cfg));
-	for (int i = 0; i < QDMA_NUM_CHAINS; i++)
-		cfg->num_rx_descs[i] = 128;
-	for (int i = 0; i < QDMA_NUM_CHAINS; i++)
-		cfg->num_tx_descs[i] = 128;
-	for (int i = 0; i < QDMA_NUM_TX_DONE; i++)
-		cfg->done_list_size[i] = 256;
+	cfg->num_rx_descs[0] = 512;
+	cfg->num_rx_descs[1] = 32;
+	cfg->num_tx_descs[0] = 512;
+	cfg->num_tx_descs[1] = 32;
+	cfg->done_list_size[0] = 1024;
 	cfg->fwd_max_packet_size = EN75_MAX_PACKET_SIZE;
 	cfg->fwd_low_threshold = 32;
 	cfg->num_fwd_descs = 256;
