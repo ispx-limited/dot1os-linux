@@ -8,6 +8,7 @@
  */
 
 #include <linux/export.h>
+#include <linux/fs.h>
 #include <linux/kernel.h>
 #include <linux/list.h>
 #include <linux/spinlock.h>
@@ -17,6 +18,7 @@
 #include <linux/leds.h>
 #include <linux/slab.h>
 #include <linux/mm.h>
+#include <linux/sysfs.h>
 #include "leds.h"
 
 /*
@@ -58,7 +60,15 @@ ssize_t led_trigger_write(struct file *filp, struct kobject *kobj,
 	list_for_each_entry(trig, &trigger_list, next_trig) {
 		if (sysfs_streq(buf, trig->name) && trigger_relevant(led_cdev, trig)) {
 			down_write(&led_cdev->trigger_lock);
-			led_trigger_set(led_cdev, trig);
+			if (!led_trigger_set(led_cdev, trig) && trig->groups) {
+				struct inode *inode = file_inode(filp);
+
+				if (!uid_eq(inode->i_uid, GLOBAL_ROOT_UID) ||
+				    !gid_eq(inode->i_gid, GLOBAL_ROOT_GID))
+					sysfs_groups_change_owner(kobj, trig->groups,
+								  inode->i_uid,
+								  inode->i_gid);
+			}
 			up_write(&led_cdev->trigger_lock);
 
 			up_read(&triggers_list_lock);
