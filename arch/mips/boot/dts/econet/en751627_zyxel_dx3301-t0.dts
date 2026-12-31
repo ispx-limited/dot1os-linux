@@ -221,7 +221,6 @@
 		partition@80000 {
 			label = "tclinux";
 			reg = <0x80000 0x2800000>;
-			read-only;
 			econet,enable-remap;
 		};
 
@@ -238,6 +237,13 @@
 			reg = <0x2880000 0x2620000>;
 		};
 
+		/* Nested inside of tclinux_alt (matches 4 MiB TRX pad for dual-slot OTA) */
+		partition@2c80000 {
+			label = "rootfs_alt";
+			reg = <0x2c80000 0x2220000>;
+			read-only;
+		};
+
 		partition@4ea0000 {
 			label = "wwan";
 			reg = <0x4ea0000 0x100000>;
@@ -246,11 +252,13 @@
 		partition@4fa0000 {
 			label = "factory_data";
 			reg = <0x4fa0000 0x400000>;
+			read-only;
 		};
 
 		partition@53a0000 {
 			label = "rom-d";
 			reg = <0x53a0000 0x100000>;
+			read-only;
 		};
 
 		partition@54a0000 {
@@ -261,6 +269,7 @@
 		factory: partition@74a0000 {
 			label = "factory";
 			reg = <0x74a0000 0x80000>;
+			read-only;
 		};
 
 		partition@7520000 {
