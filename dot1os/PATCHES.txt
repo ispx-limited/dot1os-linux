@@ -791,3 +791,15 @@ package/kernel/mt76/patches/0170-wifi-mt76-mt7921-skip-unknown-CLC-firmware-reco
 package/kernel/mt76/patches/0200-wifi-mt76-mt7996-Switch-deflink-to-seclink-only-if-l.patch
 package/kernel/mt76/patches/0201-dma.h-add-missing-variable-initialization.patch
 package/kernel/mt76/patches/0300-wifi-mt76-mt7915-take-other-entries-of-a-station-out.patch
+target/linux/ramips/patches-6.12/314-MIPS-add-bootargs-override-property.patch
+target/linux/ramips/patches-6.12/320-MIPS-add-support-for-buggy-MT7621S-core-detection.patch
+target/linux/ramips/patches-6.12/324-mt7621-perfctr-fix.patch
+target/linux/ramips/patches-6.12/405-mtd-spi-nor-Add-support-for-BoHong-bh25q128as.patch
+target/linux/ramips/patches-6.12/720-NET-no-auto-carrier-off-support.patch
+target/linux/ramips/patches-6.12/931-mips-ralink-add-missing-include.patch
+target/linux/ramips/patches-6.12/932-MIPS-Stop-secondary-CPUs-before-platform-restart-hal.patch
+target/linux/ramips/patches-6.12/933-MIPS-SMP-Wait-for-secondary-CPUs-to-stop-in-smp_send.patch
+target/linux/ramips/patches-6.12/934-MIPS-SMP-Properly-stop-secondary-CPUs-for-restart.patch
+target/linux/ramips/dts/mt7621.dtsi
+target/linux/ramips/dts/mt7621_samknows_whitebox-v8.dts
+target/linux/ramips/mt7621/config-6.12
