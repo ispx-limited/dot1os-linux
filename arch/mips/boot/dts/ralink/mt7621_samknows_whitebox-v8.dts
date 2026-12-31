@@ -145,7 +145,10 @@
 	label = "wan";
 	phy-handle = <&ethphy4>;
 
-	nvmem-cells = <&macaddr_factory_e006>;
+	/* Stock firmware only brought up gmac0 and left 0xe006 unprogrammed (0xff).
+	 * gmac1 WAN is L2-isolated from br1 LAN, so reuse the factory 0xe000 MAC
+	 * to keep DHCP/IPoE leases stable across reboots. */
+	nvmem-cells = <&macaddr_factory_e000>;
 	nvmem-cell-names = "mac-address";
 };
 
