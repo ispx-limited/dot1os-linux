@@ -178,13 +178,16 @@ struct cake_tin_data {
 	u16	tin_quantum;
 	s32	tin_deficit;
 	u32	tin_backlog;
+	u32	tin_backlog_pkts;
 	u32	tin_dropped;
+	u64	tin_dropped_bytes;
 	u32	tin_ecn_mark;
 
 	u32	packets;
 	u64	bytes;
 
 	u32	ack_drops;
+	u64	ack_dropped_bytes;
 
 	/* moving averages */
 	u64 avge_delay;
@@ -1592,10 +1595,12 @@ static unsigned int cake_drop(struct Qdisc *sch, struct sk_buff **to_free)
 	q->buffer_used      -= skb->truesize;
 	b->backlogs[idx]    -= len;
 	b->tin_backlog      -= len;
+	b->tin_backlog_pkts--;
 	sch->qstats.backlog -= len;
 
 	flow->dropped++;
 	b->tin_dropped++;
+	b->tin_dropped_bytes += len;
 	sch->qstats.drops++;
 
 	if (q->config->rate_flags & CAKE_FLAG_INGRESS)
@@ -1822,6 +1827,7 @@ static s32 cake_enqueue(struct sk_buff *skb, struct Qdisc *sch,
 		b->bytes	    += slen;
 		b->backlogs[idx]    += slen;
 		b->tin_backlog      += slen;
+		b->tin_backlog_pkts += numsegs;
 		sch->qstats.backlog += slen;
 		q->avg_window_bytes += slen;
 
@@ -1842,6 +1848,7 @@ static s32 cake_enqueue(struct sk_buff *skb, struct Qdisc *sch,
 			b->ack_drops++;
 			qdisc_qstats_drop(sch);
 			ack_pkt_len = qdisc_pkt_len(ack);
+			b->ack_dropped_bytes += ack_pkt_len;
 			b->bytes += ack_pkt_len;
 			q->buffer_used += skb->truesize - ack->truesize;
 			if (q->config->rate_flags & CAKE_FLAG_INGRESS)
@@ -1851,6 +1858,7 @@ static s32 cake_enqueue(struct sk_buff *skb, struct Qdisc *sch,
 			consume_skb(ack);
 		} else {
 			sch->q.qlen++;
+			b->tin_backlog_pkts++;
 			q->buffer_used      += skb->truesize;
 		}
 
@@ -1974,6 +1982,7 @@ static struct sk_buff *cake_dequeue_one(struct Qdisc *sch)
 		len = qdisc_pkt_len(skb);
 		b->backlogs[q->cur_flow] -= len;
 		b->tin_backlog		 -= len;
+		b->tin_backlog_pkts--;
 		sch->qstats.backlog      -= len;
 		q->buffer_used		 -= skb->truesize;
 		sch->q.qlen--;
@@ -2230,6 +2239,7 @@ retry:
 		}
 		flow->dropped++;
 		b->tin_dropped++;
+		b->tin_dropped_bytes += qdisc_pkt_len(skb);
 		qdisc_tree_reduce_backlog(sch, 1, qdisc_pkt_len(skb));
 		qdisc_qstats_drop(sch);
 		kfree_skb(skb);
@@ -3027,6 +3037,7 @@ static int cake_dump_stats(struct Qdisc *sch, struct gnet_dump *d)
 		PUT_TSTAT_U64(THRESHOLD_RATE64, b->tin_rate_bps);
 		PUT_TSTAT_U64(SENT_BYTES64, b->bytes);
 		PUT_TSTAT_U32(BACKLOG_BYTES, b->tin_backlog);
+		PUT_TSTAT_U32(BACKLOG_PACKETS, b->tin_backlog_pkts);
 
 		PUT_TSTAT_U32(TARGET_US,
 			      ktime_to_us(ns_to_ktime(READ_ONCE(b->cparams.target))));
@@ -3035,8 +3046,10 @@ static int cake_dump_stats(struct Qdisc *sch, struct gnet_dump *d)
 
 		PUT_TSTAT_U32(SENT_PACKETS, b->packets);
 		PUT_TSTAT_U32(DROPPED_PACKETS, b->tin_dropped);
+		PUT_TSTAT_U64(DROPPED_BYTES64, b->tin_dropped_bytes);
 		PUT_TSTAT_U32(ECN_MARKED_PACKETS, b->tin_ecn_mark);
 		PUT_TSTAT_U32(ACKS_DROPPED_PACKETS, b->ack_drops);
+		PUT_TSTAT_U64(ACKS_DROPPED_BYTES64, b->ack_dropped_bytes);
 
 		PUT_TSTAT_U32(PEAK_DELAY_US,
 			      ktime_to_us(ns_to_ktime(b->peak_delay)));
