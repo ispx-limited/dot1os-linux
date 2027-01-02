@@ -16,6 +16,7 @@
 #include "qdma_desc.h"
 #include "qdma_regs.h"
 #include "econet_eth_pvt.h"
+#include "econet_ppe.h"
 
 /* The non-dma part of RX packet descriptor */
 struct en75_q_rx_ent {
@@ -167,6 +168,7 @@ static void en75_qdma_rx_process_one(struct en75_q_rx *q, u32 cpu_i,
 	struct en75_q_rx_ent *e = &q->entry[cpu_i];
 	struct en75_eth_hook *hook;
 	struct net_device *port;
+	enum etx_fport sport;
 	struct sk_buff *skb;
 	struct page *page;
 	struct desc desc;
@@ -199,13 +201,14 @@ static void en75_qdma_rx_process_one(struct en75_q_rx *q, u32 cpu_i,
 	skb->ip_summed = is_erx_l4f(&desc.msg.erx) ?
 			 CHECKSUM_NONE : CHECKSUM_UNNECESSARY;
 
-	/* PPE is not enabled yet, so erx.ppe_entry is constant. Do not
-	 * poison skb hash with a constant L4 hash. */
+	/* erx.ppe_entry is a FOE table index, not a flow hash; leave skb hash unset for RPS. */
 
-	/* TODO: When we begin supporting the PPE, we will handle
-	 *       PPE_CPU_REASON_HIT_UNBIND_RATE_REACHED here. */
+	en75_ppe_check_skb(en75_eth_ppe(q->qdma->eth), skb,
+			   get_erx_ppe_entry(&desc.msg.erx),
+			   get_erx_crsn(&desc.msg.erx));
 
-	port = en75_get_port(q->qdma->eth, get_erx_sport(&desc.msg.erx));
+	sport = get_erx_sport(&desc.msg.erx);
+	port = en75_get_port(q->qdma->eth, sport);
 	if (WARN_ON_ONCE(!port)) {
 		dev_kfree_skb(skb);
 		return;
@@ -222,29 +225,24 @@ static void en75_qdma_rx_process_one(struct en75_q_rx *q, u32 cpu_i,
 		}
 	}
 
-	skb->protocol = eth_type_trans(skb, port);
+	/*
+	 * With GDM1 stag_en set, the 4-byte special tag remains in the frame
+	 * while the descriptor reports the ingress switch port. Strip the tag
+	 * and pass a port-mux metadata dst so dsa_switch_rcv() skips tag_mtk.
+	 */
+	if (netdev_uses_dsa(port) && (sport & ERX_SPORT_FROM_SWITCH) &&
+	    likely(pskb_may_pull(skb, ETH_HLEN + EN75_STAG_LEN))) {
+		struct dst_entry *dst;
 
-	if (netdev_uses_dsa(port)) {
-		/* PPE module requires untagged packets to work
-		 * properly and it provides DSA port index via the
-		 * DMA descriptor. Report DSA tag to the DSA stack
-		 * via skb dst info.
-		 */
+		memmove(skb->data + EN75_STAG_LEN, skb->data, 2 * ETH_ALEN);
+		skb_pull(skb, EN75_STAG_LEN);
 
-		// On EN751221 generally, this is not done, but the
-		// EN7526C is special cased and it does do this for
-		// that one. If we need it, we'll want to do one
-		// codepath for everything. For now we'll do nothing
-		// and hope that the tag-basd DSA works.
-		//port_num = (sp_tag & 0x7); /*switch port id*/
-		#if 0
-		u32 sptag = get_erx_sp_tag(&desc.t.erx);
-		if (sptag < ARRAY_SIZE(port->dsa_meta) &&
-			port->dsa_meta[sptag])
-			skb_dst_set_noref(q->skb,
-						&port->dsa_meta[sptag]->dst);
-		#endif
+		dst = en75_dsa_meta_dst(port, sport & ERX_SPORT_PORT_MASK);
+		if (dst)
+			skb_dst_set_noref(skb, dst);
 	}
+
+	skb->protocol = eth_type_trans(skb, port);
 
 	napi_gro_receive(&q->napi, skb);
 

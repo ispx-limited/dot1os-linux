@@ -9,13 +9,17 @@
 #include <linux/etherdevice.h>
 #include <linux/netdevice.h>
 #include <net/dsa.h>
+#include <net/dst_metadata.h>
 #include <linux/platform_device.h>
 #include <linux/reset.h>
 #include <linux/of_net.h>
 
 #include "econet_eth_pvt.h"
+#include "econet_ppe.h"
 #include "gdm_regs.h"
 #include "qdma_desc.h"
+
+#define EN75_MAX_DSA_PORTS 8
 
 struct en75_hw_stats {
 	/* protect concurrent hw_stats accesses */
@@ -65,7 +69,7 @@ struct en75_hw_stats {
 	u64 cpu_tx_packets;
 	u64 fwd_tx_packets;
 
-	// struct metadata_dst *dsa_meta[AIROHA_MAX_DSA_PORTS];
+	struct metadata_dst *dsa_meta[EN75_MAX_DSA_PORTS];
 
 	struct en75_qdma *qdma;
 
@@ -111,6 +115,53 @@ static int en75_dev_set_macaddr(struct net_device *dev, void *p)
 	return 0;
 }
 
+static int en75_metadata_dst_alloc(struct en75_gdm_port *port)
+{
+	int i;
+
+	for (i = 0; i < ARRAY_SIZE(port->dsa_meta); i++) {
+		struct metadata_dst *md_dst;
+
+		md_dst = metadata_dst_alloc(0, METADATA_HW_PORT_MUX,
+					    GFP_KERNEL);
+		if (!md_dst)
+			return -ENOMEM;
+
+		md_dst->u.port_info.port_id = i;
+		port->dsa_meta[i] = md_dst;
+	}
+
+	return 0;
+}
+
+static void en75_metadata_dst_free(struct en75_gdm_port *port)
+{
+	int i;
+
+	for (i = 0; i < ARRAY_SIZE(port->dsa_meta); i++) {
+		if (!port->dsa_meta[i])
+			continue;
+
+		dst_release(&port->dsa_meta[i]->dst);
+		port->dsa_meta[i] = NULL;
+	}
+}
+
+struct dst_entry *en75_dsa_meta_dst(struct net_device *dev, u8 port_id)
+{
+	struct en75_gdm_port *port = netdev_priv(dev);
+
+	if (port_id >= ARRAY_SIZE(port->dsa_meta) || !port->dsa_meta[port_id])
+		return NULL;
+
+	return &port->dsa_meta[port_id]->dst;
+}
+
+void en75_port_free_metadata(struct net_device *dev)
+{
+	en75_metadata_dst_free(netdev_priv(dev));
+}
+
 static void en75_set_gdm_port_fwd_cfg(struct en75_gdm_port *port,
 				      enum etx_fport val)
 {
@@ -124,6 +175,13 @@ static void en75_set_gdm_port_fwd_cfg(struct en75_gdm_port *port,
 	set_gdm_fwd_cfg_default_fport(&fc, val);
 	set_gdm_fwd_cfg_drop_oversize(&fc, true);
 	en75_wreg(fc, &port->regs->fwd_cfg);
+
+	/*
+	 * Enable special-tag metadata reporting on GDM1 (switch conduit) when
+	 * PPE is active. Register 0x110 is stag_en on EN751627.
+	 */
+	if (port->fport == ETX_FPORT_GDM1 && en75_ppe_enabled(port->eth))
+		writel(1, (u32 __iomem *)port->regs + 0x110 / 4);
 }
 
 static int en75_dev_init(struct net_device *dev)
@@ -131,11 +189,10 @@ static int en75_dev_init(struct net_device *dev)
 	struct en75_gdm_port *port = netdev_priv(dev);
 	enum etx_fport cpu_port;
 
-	cpu_port = en75_qdma_cpu_port(port->qdma);
+	cpu_port = en75_ppe_enabled(port->eth) ? ETX_FPORT_PPE
+					       : en75_qdma_cpu_port(port->qdma);
 
 	en75_set_macaddr(port, dev->dev_addr);
-	/* TODO: When the PPE is setup, we will want to route
-	         evetything to that */
 	en75_set_gdm_port_fwd_cfg(port, cpu_port);
 
 	return 0;
@@ -402,8 +459,32 @@ en75_ethtool_get_rmon_stats(struct net_device *dev,
 	} while (u64_stats_fetch_retry(&port->stats.syncp, start));
 }
 
+static const struct net_device_ops en75_netdev_ops;
+
+int en75_port_fport(const struct net_device *dev)
+{
+	const struct en75_gdm_port *port;
+
+	if (!dev || dev->netdev_ops != &en75_netdev_ops)
+		return -1;
+
+	port = netdev_priv(dev);
+
+	return port->fport;
+}
+
+static int en75_dev_setup_tc(struct net_device *dev, enum tc_setup_type type,
+			     void *type_data)
+{
+	struct en75_gdm_port *port = netdev_priv(dev);
+
+	return en75_ppe_setup_tc(en75_eth_ppe(port->eth), dev, type,
+				 type_data);
+}
+
 static const struct net_device_ops en75_netdev_ops = {
 	.ndo_init		= en75_dev_init,
+	.ndo_setup_tc		= en75_dev_setup_tc,
 	.ndo_open		= en75_dev_open,
 	.ndo_stop		= en75_dev_stop,
 	.ndo_change_mtu		= en75_dev_change_mtu,
@@ -454,7 +535,7 @@ struct net_device *en75_alloc_gdm_port(struct en75_eth *eth,
 	 *   - TODO: When we get the PPE working, we will enable this for
 	 *           TC_SETUP_BLOCK / TC_SETUP_FT for NAT flow-table offloading.
 	 */
-	ndev->hw_features = 0;
+	ndev->hw_features = en75_ppe_enabled(eth) ? NETIF_F_HW_TC : 0;
 
 	ndev->features |= ndev->hw_features;
 	ndev->vlan_features = ndev->hw_features;
@@ -482,10 +563,11 @@ struct net_device *en75_alloc_gdm_port(struct en75_eth *eth,
 	port->qdma = qdma;
 	port->eth = eth;
 
-	// TODO: This is pretty easy to enable
-// 	err = airoha_metadata_dst_alloc(port);
-// 	if (err)
-// 		return err;
+	err = en75_metadata_dst_alloc(port);
+	if (err) {
+		en75_metadata_dst_free(port);
+		return ERR_PTR(err);
+	}
 
 	err = register_netdev(ndev);
 	if (err)
@@ -500,7 +582,7 @@ struct net_device *en75_alloc_gdm_port(struct en75_eth *eth,
 	return ndev;
 
 free_metadata_dst:
-// 	airoha_metadata_dst_free(port);
+	en75_metadata_dst_free(port);
 	return ERR_PTR(err);
 }
 

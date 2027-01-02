@@ -15,9 +15,12 @@
 #include "gdm_regs.h"
 
 struct en75_debug;
+struct en75_ppe;
+struct dst_entry;
 
 struct en75_soc_data {
 	bool dscp_byte_swap;
+	bool has_ppe;
 };
 
 /* Number of QDMA engines in this ethernet device. */
@@ -158,8 +161,16 @@ struct en75_eth {
 	struct device *dev;
 };
 
+/* The switch's special tag: four bytes between source MAC and ethertype. */
+#define EN75_STAG_LEN		4
+
 /* Called in softirq context */
 struct net_device *en75_get_port(struct en75_eth *eth, enum etx_fport sport);
+bool en75_ppe_enabled(struct en75_eth *eth);
+struct en75_ppe *en75_eth_ppe(struct en75_eth *eth);
+int en75_port_fport(const struct net_device *dev);
+struct dst_entry *en75_dsa_meta_dst(struct net_device *dev, u8 port_id);
+void en75_port_free_metadata(struct net_device *dev);
 
 /* Called from the port driver to the main eth to notify the switch */
 int en75_port_set_macaddr(struct en75_eth *eth, enum etx_fport portn,

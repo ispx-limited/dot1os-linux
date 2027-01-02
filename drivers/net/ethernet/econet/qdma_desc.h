@@ -268,6 +268,9 @@ struct qdma_desc_erx {
 #define ERX_L2VLD					BIT(24)
 #define ERX_L4F						BIT(23)
 #define ERX_SPORT_MASK					GENMASK(22, 19)
+/* With GDM stag_en set, sport bit 3 marks switch origin and bits 2..0 the port. */
+#define ERX_SPORT_FROM_SWITCH				BIT(3)
+#define ERX_SPORT_PORT_MASK				GENMASK(2, 0)
 #define ERX_CRSN_MASK					GENMASK(18, 14)
 #define ERX_PPE_ENTRY_MASK				GENMASK(13, 0)
 
