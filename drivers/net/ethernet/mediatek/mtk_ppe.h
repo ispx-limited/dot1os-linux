@@ -304,6 +304,8 @@ struct mtk_flow_entry {
 	struct mtk_foe_entry data;
 	struct rhash_head node;
 	unsigned long cookie;
+	struct flow_block *block;
+	struct list_head block_node;
 	u64 prev_packets, prev_bytes;
 	u64 packets, bytes;
 };
