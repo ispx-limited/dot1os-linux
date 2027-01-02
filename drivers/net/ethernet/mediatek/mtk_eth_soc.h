@@ -1374,6 +1374,7 @@ struct mtk_eth {
 
 	struct mtk_ppe			*ppe[3];
 	struct rhashtable		flow_table;
+	struct list_head		flow_list;
 
 	struct bpf_prog			__rcu *prog;
 
@@ -1559,8 +1560,11 @@ int mtk_gmac_usxgmii_path_setup(struct mtk_eth *eth, int mac_id);
 int mtk_eth_offload_init(struct mtk_eth *eth, u8 id);
 int mtk_eth_setup_tc(struct net_device *dev, enum tc_setup_type type,
 		     void *type_data);
+struct flow_block;
 int mtk_flow_offload_cmd(struct mtk_eth *eth, struct flow_cls_offload *cls,
-			 int ppe_index);
+			 int ppe_index, struct flow_block *block);
+void mtk_flow_offload_flush_block(struct mtk_eth *eth,
+				  struct flow_block *block);
 void mtk_flow_offload_cleanup(struct mtk_eth *eth, struct list_head *list);
 void mtk_eth_set_dma_device(struct mtk_eth *eth, struct device *dma_dev);
 
