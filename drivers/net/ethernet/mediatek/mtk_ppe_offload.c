@@ -265,7 +265,7 @@ mtk_flow_is_valid_idev(const struct mtk_eth *eth, const struct net_device *idev)
 
 static int
 mtk_flow_offload_replace(struct mtk_eth *eth, struct flow_cls_offload *f,
-			 int ppe_index)
+			 int ppe_index, struct flow_block *block)
 {
 	struct flow_rule *rule = flow_cls_offload_flow_rule(f);
 	struct net_device *idev = NULL, *odev = NULL;
@@ -493,6 +493,7 @@ mtk_flow_offload_replace(struct mtk_eth *eth, struct flow_cls_offload *f,
 		return -ENOMEM;
 
 	entry->cookie = f->cookie;
+	entry->block = block;
 	memcpy(&entry->data, &foe, sizeof(entry->data));
 	entry->wed_index = wed_index;
 	entry->ppe_index = ppe_index;
@@ -505,6 +506,8 @@ mtk_flow_offload_replace(struct mtk_eth *eth, struct flow_cls_offload *f,
 				     mtk_flow_ht_params);
 	if (err < 0)
 		goto clear;
+
+	list_add_tail(&entry->block_node, &eth->flow_list);
 
 	return 0;
 
@@ -528,6 +531,7 @@ mtk_flow_offload_destroy(struct mtk_eth *eth, struct flow_cls_offload *f)
 		return -ENOENT;
 
 	mtk_foe_entry_clear(eth->ppe[entry->ppe_index], entry);
+	list_del(&entry->block_node);
 	rhashtable_remove_fast(&eth->flow_table, &entry->node,
 			       mtk_flow_ht_params);
 	if (entry->wed_index >= 0)
@@ -561,15 +565,44 @@ mtk_flow_offload_stats(struct mtk_eth *eth, struct flow_cls_offload *f)
 
 static DEFINE_MUTEX(mtk_flow_offload_mutex);
 
+struct mtk_eth_flow_block_priv {
+	struct net_device *dev;
+	struct flow_block *block;
+};
+
+void mtk_flow_offload_flush_block(struct mtk_eth *eth,
+				  struct flow_block *block)
+{
+	struct mtk_flow_entry *entry, *tmp;
+
+	if (!eth->flow_list.next)
+		return;
+
+	mutex_lock(&mtk_flow_offload_mutex);
+	list_for_each_entry_safe(entry, tmp, &eth->flow_list, block_node) {
+		if (entry->block != block)
+			continue;
+
+		mtk_foe_entry_clear(eth->ppe[entry->ppe_index], entry);
+		list_del(&entry->block_node);
+		rhashtable_remove_fast(&eth->flow_table, &entry->node,
+				       mtk_flow_ht_params);
+		if (entry->wed_index >= 0)
+			mtk_wed_flow_remove(entry->wed_index);
+		kfree(entry);
+	}
+	mutex_unlock(&mtk_flow_offload_mutex);
+}
+
 int mtk_flow_offload_cmd(struct mtk_eth *eth, struct flow_cls_offload *cls,
-			 int ppe_index)
+			 int ppe_index, struct flow_block *block)
 {
 	int err;
 
 	mutex_lock(&mtk_flow_offload_mutex);
 	switch (cls->command) {
 	case FLOW_CLS_REPLACE:
-		err = mtk_flow_offload_replace(eth, cls, ppe_index);
+		err = mtk_flow_offload_replace(eth, cls, ppe_index, block);
 		break;
 	case FLOW_CLS_DESTROY:
 		err = mtk_flow_offload_destroy(eth, cls);
@@ -589,26 +622,27 @@ int mtk_flow_offload_cmd(struct mtk_eth *eth, struct flow_cls_offload *cls,
 static int
 mtk_eth_setup_tc_block_cb(enum tc_setup_type type, void *type_data, void *cb_priv)
 {
+	struct mtk_eth_flow_block_priv *priv = cb_priv;
 	struct flow_cls_offload *cls = type_data;
-	struct net_device *dev = cb_priv;
 	struct mtk_mac *mac;
 	struct mtk_eth *eth;
 
-	mac = netdev_priv(dev);
-	eth = mac->hw;
-
-	if (!tc_can_offload(dev))
+	if (!priv || !tc_can_offload(priv->dev))
 		return -EOPNOTSUPP;
 
 	if (type != TC_SETUP_CLSFLOWER)
 		return -EOPNOTSUPP;
 
-	return mtk_flow_offload_cmd(eth, cls, 0);
+	mac = netdev_priv(priv->dev);
+	eth = mac->hw;
+
+	return mtk_flow_offload_cmd(eth, cls, 0, priv->block);
 }
 
 static int
 mtk_eth_setup_tc_block(struct net_device *dev, struct flow_block_offload *f)
 {
+	struct mtk_eth_flow_block_priv *priv;
 	struct mtk_mac *mac = netdev_priv(dev);
 	struct mtk_eth *eth = mac->hw;
 	static LIST_HEAD(block_cb_list);
@@ -631,9 +665,17 @@ mtk_eth_setup_tc_block(struct net_device *dev, struct flow_block_offload *f)
 			flow_block_cb_incref(block_cb);
 			return 0;
 		}
-		block_cb = flow_block_cb_alloc(cb, dev, dev, NULL);
-		if (IS_ERR(block_cb))
+		priv = kzalloc(sizeof(*priv), GFP_KERNEL);
+		if (!priv)
+			return -ENOMEM;
+
+		priv->dev = dev;
+		priv->block = f->block;
+		block_cb = flow_block_cb_alloc(cb, dev, priv, NULL);
+		if (IS_ERR(block_cb)) {
+			kfree(priv);
 			return PTR_ERR(block_cb);
+		}
 
 		flow_block_cb_incref(block_cb);
 		flow_block_cb_add(block_cb, f);
@@ -647,6 +689,10 @@ mtk_eth_setup_tc_block(struct net_device *dev, struct flow_block_offload *f)
 		if (!flow_block_cb_decref(block_cb)) {
 			flow_block_cb_remove(block_cb, f);
 			list_del(&block_cb->driver_list);
+			kfree(block_cb->cb_priv);
+			block_cb->cb_priv = NULL;
+			/* nftables unbinds the flow block before calling nf_flow_table_free(). */
+			mtk_flow_offload_flush_block(eth, f->block);
 		}
 		return 0;
 	default:
@@ -670,5 +716,7 @@ int mtk_eth_offload_init(struct mtk_eth *eth, u8 id)
 {
 	if (!eth->ppe[id] || !eth->ppe[id]->foe_table)
 		return 0;
+	if (!eth->flow_list.next)
+		INIT_LIST_HEAD(&eth->flow_list);
 	return rhashtable_init(&eth->flow_table, &mtk_flow_ht_params);
 }
