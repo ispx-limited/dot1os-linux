@@ -54,6 +54,7 @@ static DEFINE_MUTEX(hw_lock);
 struct mtk_wed_flow_block_priv {
 	struct mtk_wed_hw *hw;
 	struct net_device *dev;
+	struct flow_block *block;
 };
 
 static const struct mtk_wed_soc_data mt7622_data = {
@@ -2745,7 +2746,7 @@ mtk_wed_setup_tc_block_cb(enum tc_setup_type type, void *type_data, void *cb_pri
 		return -EOPNOTSUPP;
 
 	hw = priv->hw;
-	return mtk_flow_offload_cmd(hw->eth, cls, hw->index);
+	return mtk_flow_offload_cmd(hw->eth, cls, hw->index, priv->block);
 }
 
 static int
@@ -2781,6 +2782,7 @@ mtk_wed_setup_tc_block(struct mtk_wed_hw *hw, struct net_device *dev,
 
 		priv->hw = hw;
 		priv->dev = dev;
+		priv->block = f->block;
 		block_cb = flow_block_cb_alloc(cb, dev, priv, NULL);
 		if (IS_ERR(block_cb)) {
 			kfree(priv);
@@ -2801,6 +2803,8 @@ mtk_wed_setup_tc_block(struct mtk_wed_hw *hw, struct net_device *dev,
 			list_del(&block_cb->driver_list);
 			kfree(block_cb->cb_priv);
 			block_cb->cb_priv = NULL;
+			/* nftables unbinds the flow block before calling nf_flow_table_free(). */
+			mtk_flow_offload_flush_block(eth, f->block);
 		}
 		return 0;
 	default:
